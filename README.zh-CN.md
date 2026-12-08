@@ -65,20 +65,10 @@ EOF
 
 ### 方案 3 —— 本地 Web UI（浏览器工作台）
 
-[`viewer/`](viewer/README.md) 里带一个自包含的可视化工作台：左侧是 Sculta-Pipe 编辑器，右侧是 three.js 轨道视口加上内建软件预览与 SVG 工程图，并提供 `.glb`/`.step`/`.stl`/`.3mf`/`.obj`/`.png`/`.svg` 导出按钮。
-
 ```bash
 node viewer/live-server.mjs     # http://127.0.0.1:8123/viewer/
 # 或使用普通静态服务器：python -m http.server 8080
 ```
-
-实时桥接基于 Server-Sent Events：在 `sculta-mcp` 上设置
-`SCULTA_LIVE_DIR=viewer/live`（或调用 `POST /live/render`），每个生成的模型就会
-出现在已打开的标签页里，无需刷新。展示实时模型期间，导出按钮直接下载该模型
-（GLB/STEP/STL/3MF/OBJ/PNG/SVG）。查看器采用 live-first 启动：已发布的模型在加载时
-直接占据视口；若尚无发布内容，舞台保持空状态直到点击 **Build**，因此刷新不会闪过
-一个示例模型。详见
-[`viewer/README.md`](viewer/README.md#live-preview-from-agents-sse)。
 
 <p align="center">
   <img src="assets/readme_quad_views.png" alt="内建纯 Rust 四视图影棚渲染" width="100%" />
