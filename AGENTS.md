@@ -35,6 +35,17 @@ Add to your MCP client config (Claude Code, Cursor, Codex, Antigravity, etc.) â€
 | `tx` | O(1) copy-on-write state control: `checkpoint`, `rollback`, `undo`, `reset` (rolls back both geometry and scalar variables). |
 | `export` | Export to `.glb` (glTF 2.0 Y-up, PBR + UVs via `unwrap()`), analytic B-Rep `.step` (AP214), `.3mf`, `.stl`, `.obj`, `.svg` blueprint, `.blend` (via Blender bridge), or render a zero-GPU studio `.png` preview (`~20â€“75 KB` in ~2.8 ms). Supports `paths: [...]` batching, `scene: true` multi-part export/render, and `view: "quad\|front\|back\|right\|left\|top\|iso"`. |
 
+### Live Web UI (optional)
+
+`node viewer/live-server.mjs` serves the workbench and streams updates over SSE. Set
+`SCULTA_LIVE_DIR=viewer/live` on `sculta-mcp` (or pass `--live viewer/live`), then every
+successful `eval`/`export` is mirrored into the open browser within one push; the page
+shows `live #N`, never overwrites the editor text, and its export buttons download that
+live model (GLB/STEP/STL/3MF/OBJ/PNG/SVG). Loading is live-first: a published bundle takes
+the viewport immediately, and with none the stage stays empty until **Build**, so a
+refresh never flashes a starter model. Without the env var the MCP server behaves exactly
+as before.
+
 ---
 
 ## 2. Use via Shell / Unix CLI (`sculta`)

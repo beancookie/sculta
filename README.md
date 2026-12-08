@@ -59,6 +59,23 @@ section(flange, 0.0)
 EOF
 ```
 
+### Option 3 — Local Web UI (browser workbench)
+
+A self-contained viewer ships in [`viewer/`](viewer/README.md): Sculta-Pipe editor on the left, three.js orbit viewport plus the built-in software preview and SVG blueprint on the right, with `.glb`/`.step`/`.stl`/`.3mf`/`.obj`/`.png`/`.svg` export buttons.
+
+```bash
+node viewer/live-server.mjs     # http://127.0.0.1:8123/viewer/
+# or a plain static server: python -m http.server 8080
+```
+
+The live bridge adds Server-Sent Events: set `SCULTA_LIVE_DIR=viewer/live` on
+`sculta-mcp` (or `POST /live/render`) and every generated model appears in open tabs
+without a reload. While that live model is shown, the export buttons download it
+directly (GLB/STEP/STL/3MF/OBJ/PNG/SVG). The viewer is live-first: a published model
+owns the viewport on load, and with nothing published the stage stays empty until
+**Build**, so a refresh never flashes a starter model. See
+[`viewer/README.md`](viewer/README.md#live-preview-from-agents-sse).
+
 <p align="center">
   <img src="assets/readme_quad_views.png" alt="Built-In Pure-Rust 4-View Studio Renders" width="100%" />
 </p>

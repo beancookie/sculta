@@ -8,15 +8,23 @@
 
 import { readFileSync } from "node:fs";
 import { appendFile, mkdir, readFile, stat, writeFile } from "node:fs/promises";
-import { dirname, extname } from "node:path";
+import { dirname, extname, isAbsolute, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
 import { createInterface } from "node:readline";
+import { fileURLToPath } from "node:url";
 import { loadSculta } from "../lib/index.mjs";
+import { publishLive } from "../lib/live.mjs";
 import { writeBlendFromGlbBytes } from "./blend-bridge.mjs";
 
 const VERSION = JSON.parse(
   readFileSync(new URL("../package.json", import.meta.url), "utf-8")
 ).version;
+
+/** Repository root — live paths are resolved here, not against the caller's cwd. */
+const REPO_ROOT = fileURLToPath(new URL("../", import.meta.url));
+
+/** When set (via --live or SCULTA_LIVE_DIR), every successful eval/export is mirrored here. */
+let liveDir = null;
 
 function buildToolsSchema(specPipe) {
   return [
@@ -102,6 +110,51 @@ function parseLogPath(argv, envLog) {
   }
   const envVal = typeof envLog === "string" ? envLog.trim() : "";
   return envVal || null;
+}
+
+function parseLiveDir(argv, envLive) {
+  let value = null;
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === "--live" && i + 1 < argv.length) {
+      const val = argv[i + 1].trim();
+      if (val) value = val;
+    } else if (argv[i].startsWith("--live=")) {
+      const val = argv[i].slice("--live=".length).trim();
+      if (val) value = val;
+    }
+  }
+  if (!value) {
+    const envVal = typeof envLive === "string" ? envLive.trim() : "";
+    if (envVal) value = envVal;
+  }
+  if (!value || value === "0" || value.toLowerCase() === "off") return null;
+  return isAbsolute(value) ? value : resolve(REPO_ROOT, value);
+}
+
+async function publishAfter(session, args, text, elapsedMs) {
+  if (!liveDir) return null;
+  try {
+    let lint = null;
+    try {
+      const raw = session.lint();
+      lint = { clean: raw.clean, text: raw.text, findings: raw.findings };
+    } catch {
+      // lint is advisory; keep publishing even if it throws
+    }
+    const manifest = await publishLive(session, liveDir, {
+      view: typeof args?.view === "string" ? args.view : "iso",
+      size: Number.isInteger(args?.size) ? args.size : 900,
+      scene: typeof args?.scene === "boolean" ? args.scene : undefined,
+      text,
+      elapsed_ms: elapsedMs,
+      lint,
+      source: "mcp",
+    });
+    return manifest ? `live #${manifest.seq} -> ${liveDir}` : null;
+  } catch (err) {
+    // A live-preview failure must never fail the modeling tool call.
+    return `live publish skipped: ${err instanceof Error ? err.message : String(err)}`;
+  }
 }
 
 function collectEvalOutPaths(args) {
@@ -287,6 +340,9 @@ async function handleToolCall(engine, session, name, args) {
       if (typeof critique === "string" && critique.length > 0) {
         lines.push(critique);
       }
+      const liveNote =
+        obs?.ok === false ? null : await publishAfter(session, args, lines.join("\n"), obs.elapsed_ms);
+      if (liveNote) lines.push(liveNote);
       if (outPaths.length === 0) {
         return [false, lines.join("\n"), []];
       }
@@ -354,6 +410,8 @@ async function handleToolCall(engine, session, name, args) {
       if (note) lines.push(note);
       const helperNote = consumedHelperExportNote(session, isScene);
       if (helperNote) lines.push(helperNote);
+      const liveNote = await publishAfter(session, args, lines.join("\n"), null);
+      if (liveNote) lines.push(liveNote);
       return [false, lines.join("\n"), pngs];
     }
     return [true, `ERR: unknown tool '${name}' (valid: eval, inspect, tx, export)`, []];
@@ -394,7 +452,9 @@ async function appendJournal(logPath, recSeq, tool, args, session, isError, text
 }
 
 async function runServer() {
-  const logPath = parseLogPath(process.argv.slice(2), process.env.SCULTA_MCP_LOG);
+  const argv = process.argv.slice(2);
+  const logPath = parseLogPath(argv, process.env.SCULTA_MCP_LOG);
+  liveDir = parseLiveDir(argv, process.env.SCULTA_LIVE_DIR);
   let engine = await loadSculta();
   const specPipe = engine.spec({ dialect: "pipe", gbnf: false });
   const tools = buildToolsSchema(specPipe);

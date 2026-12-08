@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Sculta Web UI</title>
+<link rel="stylesheet" href="./style.css" />
+<!-- three.js is loaded from a CDN for the interactive viewport. The Preview and
+     Blueprint tabs use Sculta's built-in zero-dependency software renderer and keep
+     working offline (see viewer/README.md to vendor three.js locally). -->
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">SCULTA</span>
+    <span class="tag">web ui</span>
+  </div>
+  <div class="status" id="status" data-state="busy">loading…</div>
+  <div class="topbar-actions">
+    <label class="toggle" title="Export/render every named part instead of only the last one">
+      <input type="checkbox" id="scene" checked />
+      <span>scene</span>
+    </label>
+    <label
+      class="toggle live-toggle"
+      title="Auto-render published models; exports follow the live bundle while it is shown"
+    >
+      <input type="checkbox" id="live" />
+      <span>live</span>
+      <span class="live-dot" id="liveDot" data-state="off" aria-hidden="true"></span>
+    </label>
+    <button id="build" class="btn primary" type="button" title="Build the editor script (pauses live)">Build <kbd>Ctrl+Enter</kbd></button>
+  </div>
+</header>
+
+<main class="workspace">
+  <section class="panel editor-panel">
+    <textarea id="code" spellcheck="false" aria-label="Sculta-Pipe source"></textarea>
+    <div class="panel-bar downloads">
+      <span class="bar-label">Export</span>
+      <button class="btn ghost" data-fmt="glb" type="button">GLB</button>
+      <button class="btn ghost" data-fmt="step" type="button">STEP</button>
+      <button class="btn ghost" data-fmt="stl" type="button">STL</button>
+      <button class="btn ghost" data-fmt="3mf" type="button">3MF</button>
+      <button class="btn ghost" data-fmt="obj" type="button">OBJ</button>
+      <button class="btn ghost" data-fmt="png" type="button">PNG</button>
+      <button class="btn ghost" data-fmt="svg" type="button">SVG</button>
+    </div>
+  </section>
+
+  <section class="panel viewer-panel">
+    <div class="panel-bar tabs">
+      <button class="tab on" data-tab="3d" type="button">3D</button>
+      <button class="tab" data-tab="png" type="button">Preview</button>
+      <button class="tab" data-tab="svg" type="button">Blueprint</button>
+      <span class="spacer"></span>
+      <select id="view" aria-label="Preview camera view">
+        <option value="iso">iso</option>
+        <option value="quad">quad</option>
+        <option value="front">front</option>
+        <option value="back">back</option>
+        <option value="right">right</option>
+        <option value="left">left</option>
+        <option value="top">top</option>
+      </select>
+    </div>
+    <div class="stage">
+      <div class="pane on" id="pane3d"></div>
+      <div class="pane" id="panePng"><img id="pngPreview" alt="Rendered preview" /></div>
+      <div class="pane" id="paneSvg"><img id="svgPreview" alt="Engineering blueprint" /></div>
+      <div class="empty-state" id="emptyState" hidden>
+        <strong>No model loaded yet</strong>
+        <span>Press <kbd>Build</kbd> (Ctrl+Enter) to run the editor script, or let an agent publish a live model.</span>
+      </div>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div class="log-wrap">
+      <div class="bar-label">Observation</div>
+      <pre id="log" class="log"></pre>
+    </div>
+  </section>
+</main>
+
+<script type="module" src="./app.mjs"></script>
+</body>
+</html>

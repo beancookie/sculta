@@ -44,6 +44,12 @@
   "files": [
     "bin/",
     "lib/",
+    "viewer/app.mjs",
+    "viewer/index.html",
+    "viewer/style.css",
+    "viewer/README.md",
+    "viewer/live-server.mjs",
+    "viewer/live/.gitkeep",
     "docs/",
     "wasm/sculta.wasm",
     "grammar/sculta_pipe.gbnf",
