@@ -72,6 +72,9 @@ stays off because there is no SSE endpoint. `.wasm` must be served as
   `?code=<url-encoded script>`, `?tab=png&view=quad`, `?scene=0` deep links share an
   exact setup. (The six starter presets remain reachable via `?example=N`.) An explicit
   `?code=` / `?example=` link renders on load; a plain startup stays empty until Build.
+- **Language** — the top-bar **EN / 中文** switch localizes every label, tooltip, status
+  line, chip, and view name without rebuilding the model. The choice is remembered;
+  `?lang=zh` or `?lang=en` picks one for a single tab.
 - **Drag & drop** — drop a `.sculta` file onto the editor to load it.
 - **Live sync** — when served by `live-server.mjs`, a **live** toggle auto-renders
   models published by `sculta-mcp`, `POST /live/render`, or any producer writing the
@@ -95,8 +98,9 @@ frame or flash of an editor model. With no bundle — or on a static server / `?
 the stage shows **No model loaded yet**; press **Build** to run the editor script.
 
 While the live model is shown, the export bar downloads the files from the live bundle,
-so what you see is what you export. Pressing **Build** (or changing the view/scene
-controls) takes the page back to the editor script and pauses live; flip the
+so what you see is what you export. Pressing **Build** (or changing the **scene** toggle)
+takes the page back to the editor script and pauses live; the **view** select only
+re-aims the 3D camera, so the published model stays on screen. Flip the
 **live** toggle back on to resume the published preview.
 
 ### MCP server

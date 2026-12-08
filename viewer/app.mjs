@@ -13,6 +13,9 @@ const WASM_URL = new URL("../wasm/sculta.wasm", import.meta.url);
 const STORAGE_KEY = "sculta.viewer.state";
 const LIVE_KEY = "sculta.viewer.live";
 const SPLIT_KEY = "sculta.viewer.split";
+const SPLIT_V_KEY = "sculta.viewer.split-v";
+const LANG_KEY = "sculta.viewer.lang";
+const LANGS = ["en", "zh"];
 const PREVIEW_SIZE = 900;
 
 const $ = (id) => document.getElementById(id);
@@ -92,6 +95,11 @@ const state = {
   pngUrl: null,
   svgUrl: null,
   skipPersistOnce: false,
+  lang: "en",
+  status: null,
+  lastChips: undefined,
+  lastThreeError: null,
+  lastSvgError: null,
   live: {
     enabled: false,
     source: null,
@@ -110,19 +118,229 @@ const state = {
 /** Serializes live updates so two SSE messages can never race on the viewport. */
 let liveChain = Promise.resolve();
 
+/* ---------------------------------------------------------------- i18n */
+
+const I18N = {
+  en: {
+    "app.title": "Sculta Web UI",
+    "brand.tag": "web ui",
+    "lang.aria": "Language",
+    "toggle.scene": "scene",
+    "toggle.sceneTitle": "Export/render every named part instead of only the last one",
+    "toggle.live": "live",
+    "toggle.liveTitle": "Auto-render published models; exports follow the live bundle while it is shown",
+    "build": "Build <kbd>Ctrl+Enter</kbd>",
+    "buildTitle": "Build the editor script (pauses live)",
+    "export": "Export",
+    "editor.aria": "Sculta-Pipe source",
+    "tab.preview": "Preview",
+    "tab.blueprint": "Blueprint",
+    "view.aria": "Preview camera view",
+    "view.iso": "iso",
+    "view.quad": "quad",
+    "view.front": "front",
+    "view.back": "back",
+    "view.right": "right",
+    "view.left": "left",
+    "view.top": "top",
+    "empty.title": "No model loaded yet",
+    "empty.body":
+      "Press <kbd>Build</kbd> (Ctrl+Enter) to run the editor script, or let an agent publish a live model.",
+    "log.title": "Observation",
+    "log.ok": "OK",
+    "log.live": (p) => `live #${p.seq}`,
+    "log.serveHint": (p) =>
+      `${p.msg}\n\nServe this folder over HTTP (file:// blocks WASM), e.g.:\n` +
+      `  python -m http.server 8080\n  -> http://localhost:8080/viewer/`,
+    "splitter.title": "Drag to resize",
+    "preview.alt": "Rendered preview",
+    "blueprint.alt": "Engineering blueprint",
+    "live.placeholderAlt": "Published live model",
+    "live.previewTag": "live preview",
+    "status.startupFailed": (p) => `startup failed: ${p.msg}`,
+    "status.loading": "loading…",
+    "status.waitingLive": "live · waiting for a published model",
+    "status.noModel": "no model · press Build",
+    "status.liveOffline": "live bridge offline — run: node viewer/live-server.mjs",
+    "status.building": "building…",
+    "status.loadingEngine": "loading engine…",
+    "status.engineFailed": "engine failed to load",
+    "status.buildFailed": "build failed",
+    "status.buildFailedPaused": "build failed · live paused",
+    "status.ready": (p) =>
+      `ready · ${p.ms} ms · ${p.count} part${p.count === 1 ? "" : "s"}${p.paused ? " · live paused" : ""}`,
+    "status.connectingLive": "connecting live…",
+    "status.live": (p) =>
+      `live #${p.seq}${p.ms ? ` · ${p.ms} ms` : ""} · ${p.count} part${p.count === 1 ? "" : "s"}`,
+    "chips.parts": "parts",
+    "chips.tris": "tris",
+    "chips.vol": "vol",
+    "chips.watertight": "watertight",
+    "chips.notWatertight": "NOT watertight",
+    "chips.nonManifold": "non-manifold",
+    "chips.openEdges": "open edges",
+    "download.failed": (p) => `Export .${p.fmt} failed: ${p.msg}`,
+    "download.liveFailed": (p) => `Export live .${p.fmt} failed: ${p.msg}`,
+    "three.unavailable": "Interactive viewport unavailable.",
+    "three.hint": "The Preview tab uses Sculta's built-in software renderer and needs no CDN.",
+    "svg.unavailable": "Blueprint unavailable.",
+  },
+  zh: {
+    "app.title": "Sculta 网页工作台",
+    "brand.tag": "网页版",
+    "lang.aria": "语言",
+    "toggle.scene": "场景",
+    "toggle.sceneTitle": "导出/渲染所有命名部件，而不是只处理最后一个",
+    "toggle.live": "实时",
+    "toggle.liveTitle": "自动显示已发布的模型；显示实时模型时导出跟随该实时模型",
+    "build": "构建 <kbd>Ctrl+Enter</kbd>",
+    "buildTitle": "运行编辑器脚本（会暂停实时）",
+    "export": "导出",
+    "editor.aria": "Sculta-Pipe 源码",
+    "tab.preview": "预览",
+    "tab.blueprint": "图纸",
+    "view.aria": "预览视角",
+    "view.iso": "等轴测",
+    "view.quad": "四视图",
+    "view.front": "正视图",
+    "view.back": "后视图",
+    "view.right": "右视图",
+    "view.left": "左视图",
+    "view.top": "俯视图",
+    "empty.title": "还没有加载模型",
+    "empty.body":
+      "按 <kbd>构建</kbd>（Ctrl+Enter）运行编辑器脚本，或让 agent 发布实时模型。",
+    "log.title": "观测",
+    "log.ok": "完成",
+    "log.live": (p) => `实时 #${p.seq}`,
+    "log.serveHint": (p) =>
+      `${p.msg}\n\n请通过 HTTP 打开此目录（file:// 会阻止 WASM），例如：\n` +
+      `  python -m http.server 8080\n  -> http://localhost:8080/viewer/`,
+    "splitter.title": "拖动调整大小",
+    "preview.alt": "渲染预览",
+    "blueprint.alt": "工程图纸",
+    "live.placeholderAlt": "已发布的实时模型",
+    "live.previewTag": "实时预览",
+    "status.startupFailed": (p) => `启动失败：${p.msg}`,
+    "status.loading": "加载中…",
+    "status.waitingLive": "实时 · 等待发布模型",
+    "status.noModel": "暂无模型 · 按构建",
+    "status.liveOffline": "实时桥接离线 — 请运行：node viewer/live-server.mjs",
+    "status.building": "构建中…",
+    "status.loadingEngine": "加载引擎…",
+    "status.engineFailed": "引擎加载失败",
+    "status.buildFailed": "构建失败",
+    "status.buildFailedPaused": "构建失败 · 实时已暂停",
+    "status.ready": (p) => `完成 · ${p.ms} ms · ${p.count} 个部件${p.paused ? " · 实时已暂停" : ""}`,
+    "status.connectingLive": "连接实时…",
+    "status.live": (p) =>
+      `实时 #${p.seq}${p.ms ? ` · ${p.ms} ms` : ""} · ${p.count} 个部件`,
+    "chips.parts": "部件",
+    "chips.tris": "三角面",
+    "chips.vol": "体积",
+    "chips.watertight": "水密",
+    "chips.notWatertight": "非水密",
+    "chips.nonManifold": "非流形",
+    "chips.openEdges": "开放边",
+    "download.failed": (p) => `导出 .${p.fmt} 失败：${p.msg}`,
+    "download.liveFailed": (p) => `导出实时 .${p.fmt} 失败：${p.msg}`,
+    "three.unavailable": "交互式 3D 视口不可用。",
+    "three.hint": "“预览”标签页使用 Sculta 内置的软件渲染器，无需 CDN。",
+    "svg.unavailable": "图纸不可用。",
+  },
+};
+
+/** Look up a localized string; entries may be functions for interpolation. */
+function t(key, params) {
+  const table = I18N[state.lang] || I18N.en;
+  const entry = table[key] ?? I18N.en[key];
+  return typeof entry === "function" ? entry(params || {}) : String(entry ?? key);
+}
+
+function initLanguage() {
+  let saved = null;
+  try {
+    saved = localStorage.getItem(LANG_KEY);
+  } catch {
+    /* private mode */
+  }
+  const params = new URLSearchParams(window.location.search);
+  const fromUrl = params.get("lang");
+  const browser = (navigator.language || "").toLowerCase();
+  const initial = LANGS.includes(fromUrl)
+    ? fromUrl
+    : LANGS.includes(saved)
+      ? saved
+      : browser.startsWith("zh")
+        ? "zh"
+        : "en";
+  setLanguage(initial, { persist: false });
+}
+
+/**
+ * Switch every localized surface — static labels, tooltips, status line, chips,
+ * and any pane message — without reloading or rebuilding the model.
+ */
+function setLanguage(lang, { persist = true } = {}) {
+  state.lang = LANGS.includes(lang) ? lang : "en";
+  document.documentElement.lang = state.lang === "zh" ? "zh-CN" : "en";
+  document.title = t("app.title");
+
+  for (const el of document.querySelectorAll("[data-i18n]")) el.textContent = t(el.dataset.i18n);
+  for (const el of document.querySelectorAll("[data-i18n-html]")) {
+    el.innerHTML = t(el.dataset.i18nHtml);
+  }
+  for (const el of document.querySelectorAll("[data-i18n-title]")) {
+    el.title = t(el.dataset.i18nTitle);
+  }
+  for (const el of document.querySelectorAll("[data-i18n-aria-label]")) {
+    el.setAttribute("aria-label", t(el.dataset.i18nAriaLabel));
+  }
+  for (const el of document.querySelectorAll("[data-i18n-alt]")) {
+    el.alt = t(el.dataset.i18nAlt);
+  }
+
+  for (const btn of document.querySelectorAll("[data-lang]")) {
+    const on = btn.dataset.lang === state.lang;
+    btn.classList.toggle("on", on);
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+  }
+
+  if (persist) {
+    try {
+      localStorage.setItem(LANG_KEY, state.lang);
+    } catch {
+      /* private mode */
+    }
+  }
+
+  // Dynamic regions keep their own copy of the current text; repaint them so the
+  // whole workbench switches language, not just the static labels.
+  if (state.status) renderStatus();
+  if (state.lastChips !== undefined) renderChips(state.lastChips);
+  if (state.lastThreeError) show3dMessage(state.lastThreeError);
+  if (state.lastSvgError) showSvgMessage(state.lastSvgError);
+
+  const tag = document.querySelector(".live-placeholder-tag");
+  if (tag) tag.textContent = t("live.previewTag");
+  const placeholder = document.querySelector(".live-placeholder img");
+  if (placeholder) placeholder.alt = t("live.placeholderAlt");
+}
+
 /* ---------------------------------------------------------------- bootstrap */
 
 start().catch((err) => {
-  setStatus(`startup failed: ${msg(err)}`, "err");
+  setStatus("status.startupFailed", "err", { msg: msg(err) });
   writeLog(msg(err), true);
 });
 
 async function start() {
+  initLanguage();
   bindEvents();
   restoreState();
   initSplitter();
   setExportsEnabled(false);
-  setStatus("loading…", "busy");
+  setStatus("status.loading", "busy");
 
   const params = new URLSearchParams(window.location.search);
   const tab = params.get("tab");
@@ -146,10 +364,8 @@ async function start() {
   }
 
   showEmptyState();
-  setStatus(
-    live.on ? "live · waiting for a published model" : "no model · press Build",
-    live.on ? "busy" : "idle",
-  );
+  if (live.on) setStatus("status.waitingLive", "busy");
+  else setStatus("status.noModel", "idle");
 }
 
 function restoreState() {
@@ -194,52 +410,123 @@ function restoreState() {
 function initSplitter() {
   const splitter = $("splitter");
   const workspace = document.querySelector(".workspace");
-  if (!splitter || !workspace) return;
+  const splitterH = $("splitterH");
+  const viewerPanel = document.querySelector(".viewer-panel");
+  const narrow = window.matchMedia("(max-width: 860px)");
 
-  // Restore a saved split, clamped so the panels always stay usable.
-  const clamp = (px) => Math.max(240, Math.min(px, window.innerWidth - 360));
-  let saved = null;
-  try {
-    saved = Number(localStorage.getItem(SPLIT_KEY));
-  } catch {
-    /* private mode */
+  // --- Splitter between editor and viewer. In wide layout it drags left/right
+  //     (--split, editor width); in narrow stacked layout it drags up/down
+  //     (--split-narrow, editor height). ---
+  if (splitter && workspace) {
+    const clampW = (px) => Math.max(240, Math.min(px, window.innerWidth - 360));
+    const clampH = (px) => Math.max(140, Math.min(px, window.innerHeight - 280));
+
+    // Restore whichever saved value matches the current orientation.
+    let saved = null;
+    try {
+      saved = Number(localStorage.getItem(SPLIT_KEY));
+    } catch {
+      /* private mode */
+    }
+    if (Number.isFinite(saved) && saved > 0) {
+      if (narrow.matches) workspace.style.setProperty("--split-narrow", `${clampH(saved)}px`);
+      else workspace.style.setProperty("--split", `${clampW(saved)}px`);
+    }
+
+    splitter.addEventListener("pointerdown", (ev) => {
+      ev.preventDefault();
+      splitter.setPointerCapture?.(ev.pointerId);
+      const isNarrow = narrow.matches;
+      document.body.classList.add(isNarrow ? "resizing-v" : "resizing");
+      splitter.classList.add("dragging");
+
+      const onMove = (e) => {
+        if (narrow.matches) {
+          // Vertical: editor height = pointer distance from the top of the grid.
+          const rect = workspace.getBoundingClientRect();
+          const h = clampH(e.clientY - rect.top);
+          workspace.style.setProperty("--split-narrow", `${h}px`);
+        } else {
+          const rect = workspace.getBoundingClientRect();
+          const x = clampW(e.clientX - rect.left);
+          workspace.style.setProperty("--split", `${x}px`);
+        }
+      };
+      const onUp = () => {
+        document.body.classList.remove("resizing", "resizing-v");
+        splitter.classList.remove("dragging");
+        splitter.removeEventListener("pointermove", onMove);
+        splitter.removeEventListener("pointerup", onUp);
+        splitter.removeEventListener("pointercancel", onUp);
+        try {
+          if (narrow.matches) {
+            const px = Number.parseFloat(getComputedStyle(workspace).getPropertyValue("--split-narrow"));
+            if (Number.isFinite(px)) localStorage.setItem(SPLIT_KEY, String(Math.round(px)));
+          } else {
+            const px = Number.parseFloat(getComputedStyle(workspace).getPropertyValue("--split"));
+            if (Number.isFinite(px)) localStorage.setItem(SPLIT_KEY, String(Math.round(px)));
+          }
+        } catch {
+          /* private mode */
+        }
+      };
+
+      splitter.addEventListener("pointermove", onMove);
+      splitter.addEventListener("pointerup", onUp);
+      splitter.addEventListener("pointercancel", onUp);
+    });
   }
-  if (Number.isFinite(saved) && saved > 0) {
-    workspace.style.setProperty("--split", `${clamp(saved)}px`);
+
+  // --- Vertical (up/down) split: viewport vs Observation log ---
+  if (splitterH && viewerPanel) {
+    const clampV = (px) => Math.max(60, Math.min(px, viewerPanel.clientHeight - 120));
+    let savedV = null;
+    try {
+      savedV = Number(localStorage.getItem(SPLIT_V_KEY));
+    } catch {
+      /* private mode */
+    }
+    if (Number.isFinite(savedV) && savedV > 0) {
+      viewerPanel.style.setProperty("--split-v", `${clampV(savedV)}px`);
+    }
+
+    splitterH.addEventListener("pointerdown", (ev) => {
+      ev.preventDefault();
+      splitterH.setPointerCapture?.(ev.pointerId);
+      document.body.classList.add("resizing-v");
+      splitterH.classList.add("dragging");
+
+      const onMove = (e) => {
+        const rect = viewerPanel.getBoundingClientRect();
+        // Dragging up (smaller clientY) grows the log; height = bottom of panel − pointer.
+        const h = clampV(rect.bottom - e.clientY);
+        viewerPanel.style.setProperty("--split-v", `${h}px`);
+      };
+      const onUp = () => {
+        document.body.classList.remove("resizing-v");
+        splitterH.classList.remove("dragging");
+        splitterH.removeEventListener("pointermove", onMove);
+        splitterH.removeEventListener("pointerup", onUp);
+        splitterH.removeEventListener("pointercancel", onUp);
+        try {
+          const px = Number.parseFloat(getComputedStyle(viewerPanel).getPropertyValue("--split-v"));
+          if (Number.isFinite(px)) localStorage.setItem(SPLIT_V_KEY, String(Math.round(px)));
+        } catch {
+          /* private mode */
+        }
+      };
+
+      splitterH.addEventListener("pointermove", onMove);
+      splitterH.addEventListener("pointerup", onUp);
+      splitterH.addEventListener("pointercancel", onUp);
+    });
   }
-
-  splitter.addEventListener("pointerdown", (ev) => {
-    ev.preventDefault();
-    splitter.setPointerCapture?.(ev.pointerId);
-    document.body.classList.add("resizing");
-    splitter.classList.add("dragging");
-
-    const onMove = (e) => {
-      const rect = workspace.getBoundingClientRect();
-      const x = clamp(e.clientX - rect.left);
-      workspace.style.setProperty("--split", `${x}px`);
-    };
-    const onUp = () => {
-      document.body.classList.remove("resizing");
-      splitter.classList.remove("dragging");
-      splitter.removeEventListener("pointermove", onMove);
-      splitter.removeEventListener("pointerup", onUp);
-      splitter.removeEventListener("pointercancel", onUp);
-      try {
-        const px = Number.parseFloat(getComputedStyle(workspace).getPropertyValue("--split"));
-        if (Number.isFinite(px)) localStorage.setItem(SPLIT_KEY, String(Math.round(px)));
-      } catch {
-        /* private mode */
-      }
-    };
-
-    splitter.addEventListener("pointermove", onMove);
-    splitter.addEventListener("pointerup", onUp);
-    splitter.addEventListener("pointercancel", onUp);
-  });
 }
 
 function bindEvents() {
+  for (const btn of document.querySelectorAll("[data-lang]")) {
+    btn.addEventListener("click", () => setLanguage(btn.dataset.lang));
+  }
   $("build").addEventListener("click", () => buildEditor());
   $("scene").addEventListener("change", () => {
     persist();
@@ -247,10 +534,11 @@ function bindEvents() {
   });
   $("view").addEventListener("change", () => {
     persist();
-    // The live bundle carries a fixed preview view; changing this select takes
-    // the editor back over (same as pressing Build).
+    // A live bundle keeps its published PNG/SVG; the select only re-aims the 3D
+    // camera, so the published model stays on screen instead of the editor
+    // taking over (which is what pressing Build does).
     if (state.live.enabled) {
-      buildEditor();
+      aimLiveCamera($("view").value);
       return;
     }
     if (state.session) {
@@ -277,7 +565,7 @@ function bindEvents() {
     if (!ok) {
       $("live").checked = false;
       setLiveDot("off");
-      setStatus("live bridge offline — run: node viewer/live-server.mjs", "err");
+      setStatus("status.liveOffline", "err");
       return;
     }
     setLiveEnabled(true);
@@ -381,7 +669,7 @@ async function build() {
   state.busy = true;
   $("build").disabled = true;
   hideEmptyState();
-  setStatus(state.engine ? "building…" : "loading engine…", "busy");
+  setStatus(state.engine ? "status.building" : "status.loadingEngine", "busy");
   if (!state.skipPersistOnce) persist();
   state.skipPersistOnce = false;
 
@@ -391,16 +679,12 @@ async function build() {
     state.live.pausedByBuild = false;
     state.busy = false;
     $("build").disabled = false;
-    setStatus("engine failed to load", "err");
+    setStatus("status.engineFailed", "err");
     if (!state.hasModel) showEmptyState();
-    writeLog(
-      `${msg(err)}\n\nServe this folder over HTTP (file:// blocks WASM), e.g.:\n` +
-        `  python -m http.server 8080\n  -> http://localhost:8080/viewer/`,
-      true,
-    );
+    writeLog(t("log.serveHint", { msg: msg(err) }), true);
     return;
   }
-  setStatus("building…", "busy");
+  setStatus("status.building", "busy");
 
   const code = $("code").value;
   const useScene = $("scene").checked;
@@ -426,7 +710,7 @@ async function build() {
     state.live.pausedByBuild = false;
     state.busy = false;
     $("build").disabled = false;
-    setStatus(paused ? "build failed · live paused" : "build failed", "err");
+    setStatus(paused ? "status.buildFailedPaused" : "status.buildFailed", "err");
     writeLog(msg(failure), true);
     renderChips(null);
     setExportsEnabled(false);
@@ -434,7 +718,7 @@ async function build() {
     return;
   }
 
-  writeLog(obs.text || "OK");
+  writeLog(obs.text || t("log.ok"));
   renderChips(obs);
   setExportsEnabled(true);
   state.hasModel = true;
@@ -459,12 +743,11 @@ async function build() {
   const evalMs = Number(obs.elapsed_ms) || performance.now() - started;
   const paused = state.live.pausedByBuild;
   state.live.pausedByBuild = false;
-  setStatus(
-    `ready · ${evalMs.toFixed(1)} ms · ${count} part${count === 1 ? "" : "s"}${
-      paused ? " · live paused" : ""
-    }`,
-    "ok",
-  );
+  setStatus("status.ready", "ok", {
+    ms: evalMs.toFixed(1),
+    count,
+    paused,
+  });
   state.busy = false;
   $("build").disabled = false;
 }
@@ -489,6 +772,7 @@ function setExportsEnabled(enabled) {
 /* ---------------------------------------------------------------- chips + log */
 
 function renderChips(obs) {
+  state.lastChips = obs;
   const wrap = $("chips");
   wrap.textContent = "";
   if (!obs) return;
@@ -508,12 +792,12 @@ function renderChips(obs) {
   }
 
   const chips = [
-    ["parts", String(parts.length)],
-    ["tris", tris.toLocaleString()],
-    ["vol", formatNumber(vol)],
-    [watertight ? "watertight" : "NOT watertight", "", watertight ? "ok" : "bad"],
-    ...(nm ? [[`non-manifold ${nm}`, "", "bad"]] : []),
-    ...(boundary ? [[`open edges ${boundary}`, "", "bad"]] : []),
+    [t("chips.parts"), String(parts.length)],
+    [t("chips.tris"), tris.toLocaleString()],
+    [t("chips.vol"), formatNumber(vol)],
+    [watertight ? t("chips.watertight") : t("chips.notWatertight"), "", watertight ? "ok" : "bad"],
+    ...(nm ? [[`${t("chips.nonManifold")} ${nm}`, "", "bad"]] : []),
+    ...(boundary ? [[`${t("chips.openEdges")} ${boundary}`, "", "bad"]] : []),
   ];
 
   for (const [label, value, tone] of chips) {
@@ -589,6 +873,7 @@ function refreshSvg() {
     svg = new TextDecoder().decode(bytes);
   }
   if (!svg || !svg.includes("<svg")) throw new Error("empty SVG blueprint");
+  state.lastSvgError = null;
   if (state.svgUrl) URL.revokeObjectURL(state.svgUrl);
   state.svgUrl = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
   $("svgPreview").src = state.svgUrl;
@@ -620,7 +905,7 @@ async function initLive() {
   // Read the manifest before connecting: when a bundle already exists the
   // caller skips the initial editor build, so refreshing shows the published
   // model immediately instead of the editor's default scene.
-  setStatus("connecting live…", "busy");
+  setStatus("status.connectingLive", "busy");
   const model = await fetchLiveManifest();
   setLiveEnabled(true);
   if (model) queueLive(model);
@@ -770,14 +1055,15 @@ async function applyLive(manifest, gen) {
   // CDN import can take seconds; chips, log, status, and the flat preview must
   // not wait for it.
   renderChips({ parts });
-  writeLog(manifest.text || `live #${seq}`);
+  writeLog(manifest.text || t("log.live", { seq }));
   // The live bundle can be exported even when the editor script itself is broken.
   setExportsEnabled(true);
   const ms = Number(manifest.elapsed_ms) || 0;
-  setStatus(
-    `live #${seq}${ms ? ` · ${ms.toFixed(1)} ms` : ""} · ${count} part${count === 1 ? "" : "s"}`,
-    "live",
-  );
+  setStatus("status.live", "live", {
+    seq,
+    ms: ms ? ms.toFixed(1) : "",
+    count,
+  });
   state.hasModel = true;
   hideEmptyState();
   const images = [
@@ -809,6 +1095,9 @@ async function applyLive(manifest, gen) {
 
   if (object && state.three) {
     applyObject(state.three, object);
+    // Keep the angle the user picked while live; a new publish must not snap
+    // the camera back to the default iso framing.
+    applyViewToThree(state.three, $("view").value);
     clearLivePlaceholder();
   }
 
@@ -823,10 +1112,10 @@ function showLivePlaceholder(cacheKey) {
     const wrap = document.createElement("div");
     wrap.className = "live-placeholder";
     img = document.createElement("img");
-    img.alt = "Published live model";
+    img.alt = t("live.placeholderAlt");
     const tag = document.createElement("span");
     tag.className = "live-placeholder-tag";
-    tag.textContent = "live preview";
+    tag.textContent = t("live.previewTag");
     wrap.append(img, tag);
     pane.appendChild(wrap);
   }
@@ -965,6 +1254,58 @@ function renderOnce(t) {
   t.renderer.render(t.scene, t.camera);
 }
 
+/**
+ * Camera directions for the named views, in glTF Y-up space (Sculta maps
+ * `(x,y,z) -> (x,z,-y)`, so the native −Y front faces +Z here).
+ */
+const VIEW_DIRS = {
+  iso: [1, 0.68, 1.25],
+  quad: [1, 0.68, 1.25],
+  front: [0, 0, 1],
+  back: [0, 0, -1],
+  right: [1, 0, 0],
+  left: [-1, 0, 0],
+  top: [0, 1, 0],
+};
+
+/**
+ * Re-aim the 3D camera at a named view without touching the model. Returns
+ * false when there is nothing framed yet.
+ */
+function applyViewToThree(t, name) {
+  if (!t || !t.lastObject) return false;
+  const box = new t.THREE.Box3().setFromObject(t.lastObject);
+  if (box.isEmpty()) return false;
+
+  const size = box.getSize(new t.THREE.Vector3());
+  const center = box.getCenter(new t.THREE.Vector3());
+  const radius = Math.max(size.length() / 2, 1e-4);
+  const dir = new t.THREE.Vector3(...(VIEW_DIRS[name] || VIEW_DIRS.iso)).normalize();
+
+  // A top-down view is degenerate with the default up vector.
+  t.camera.up.set(0, name === "top" ? 0 : 1, name === "top" ? -1 : 0);
+  t.camera.position.copy(center).addScaledVector(dir, radius * 2.62);
+  t.camera.near = radius / 60;
+  t.camera.far = radius * 60;
+  t.camera.updateProjectionMatrix();
+
+  t.controls.target.copy(center);
+  t.controls.update();
+  renderOnce(t);
+  return true;
+}
+
+/** While live, the view select only moves the 3D camera; it never builds. */
+function aimLiveCamera(name) {
+  if (applyViewToThree(state.three, name)) return;
+  if (!state.hasModel) return;
+  ensureThree()
+    .then((t) => applyViewToThree(t, name))
+    .catch(() => {
+      /* the Preview tab still shows the published PNG */
+    });
+}
+
 async function refresh3d(useScene) {
   let t;
   try {
@@ -986,6 +1327,7 @@ async function refresh3d(useScene) {
 
 /** Swap the viewport to a freshly parsed glTF scene and re-frame the camera. */
 function applyObject(t, object) {
+  state.lastThreeError = null;
   clearGroup(t);
   object.traverse((node) => {
     if (!node.isMesh) return;
@@ -1033,6 +1375,7 @@ function frameObject(t, object) {
   const radius = Math.max(size.length() / 2, 1e-4);
 
   const dir = new THREE.Vector3(1, 0.68, 1.25).normalize();
+  camera.up.set(0, 1, 0);
   camera.position.copy(center).addScaledVector(dir, radius * 2.62);
   camera.near = radius / 60;
   camera.far = radius * 60;
@@ -1064,23 +1407,25 @@ function frameObject(t, object) {
 }
 
 function show3dMessage(err) {
+  state.lastThreeError = err;
   const pane = $("pane3d");
   pane.textContent = "";
   const box = document.createElement("div");
   box.className = "pane-msg";
   box.innerHTML =
-    "<strong>Interactive viewport unavailable.</strong><br />" +
+    `<strong>${t("three.unavailable")}</strong><br />` +
     escapeHtml(msg(err)) +
-    "<br /><br />The Preview tab uses Sculta's built-in software renderer and needs no CDN.";
+    `<br /><br />${t("three.hint")}`;
   pane.appendChild(box);
 }
 
 function showSvgMessage(err) {
+  state.lastSvgError = err;
   const pane = $("paneSvg");
   pane.textContent = "";
   const box = document.createElement("div");
   box.className = "pane-msg";
-  box.innerHTML = `<strong>Blueprint unavailable.</strong><br />${escapeHtml(msg(err))}`;
+  box.innerHTML = `<strong>${t("svg.unavailable")}</strong><br />${escapeHtml(msg(err))}`;
   pane.appendChild(box);
 }
 
@@ -1111,7 +1456,7 @@ async function download(fmt) {
       if (!res.ok) throw new Error(`live bundle has no .${fmt} (HTTP ${res.status})`);
       saveBlob(await res.blob(), `sculta-live-${seq}.${fmt}`);
     } catch (err) {
-      writeLog(`Export live .${fmt} failed: ${msg(err)}`, true);
+      writeLog(t("download.liveFailed", { fmt, msg: msg(err) }), true);
     }
     return;
   }
@@ -1140,7 +1485,7 @@ async function download(fmt) {
       blob = new Blob([bytes], { type: "application/octet-stream" });
     }
   } catch (err) {
-    writeLog(`Export .${fmt} failed: ${msg(err)}`, true);
+    writeLog(t("download.failed", { fmt, msg: msg(err) }), true);
     return;
   }
 
@@ -1149,10 +1494,16 @@ async function download(fmt) {
 
 /* ---------------------------------------------------------------- helpers */
 
-function setStatus(text, tone = "busy") {
+function setStatus(key, tone = "busy", params = null) {
+  state.status = { key, tone, params };
+  renderStatus();
+}
+
+function renderStatus() {
   const el = $("status");
-  el.textContent = text;
-  el.dataset.state = tone;
+  if (!el || !state.status) return;
+  el.textContent = t(state.status.key, state.status.params);
+  el.dataset.state = state.status.tone;
 }
 
 function msg(err) {

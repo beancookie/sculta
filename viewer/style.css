@@ -117,6 +117,45 @@ body {
   gap: 12px;
 }
 
+/* Compact EN / 中文 segmented control in the top bar. */
+.lang-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #182238;
+}
+
+.lang-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1;
+  padding: 5px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.lang-btn:hover {
+  color: var(--text);
+}
+
+.lang-btn.on {
+  background: #10394d;
+  color: #bdeafd;
+}
+
+.lang-btn:focus-visible {
+  outline: 2px solid #2c7ea1;
+  outline-offset: -1px;
+}
+
 .toggle {
   display: flex;
   align-items: center;
@@ -283,6 +322,41 @@ body.resizing {
 body.resizing .stage,
 body.resizing textarea,
 body.resizing .pane {
+  pointer-events: none;
+}
+
+/* Horizontal splitter — sits between the viewport and the Observation log,
+   resizing the log's height (dragging up grows it, down shrinks it). */
+.splitter-h {
+  cursor: row-resize;
+  flex: 0 0 auto;
+  height: 10px;
+}
+
+.splitter-h::before {
+  top: 50%;
+  bottom: auto;
+  left: 12px;
+  right: 12px;
+  width: auto;
+  height: 3px;
+  transform: translateY(-50%);
+}
+
+.splitter-h:hover::before,
+.splitter-h.dragging::before {
+  height: 4px;
+  width: auto;
+}
+
+body.resizing-v {
+  user-select: none;
+  cursor: row-resize;
+}
+
+body.resizing-v .stage,
+body.resizing-v textarea,
+body.resizing-v .pane {
   pointer-events: none;
 }
 
@@ -511,9 +585,11 @@ body.resizing .pane {
   display: flex;
   flex-direction: column;
   border-top: 1px solid var(--border);
-  max-height: 34%;
+  /* Height is draggable via the horizontal splitter; --split-v is set by JS. */
+  height: var(--split-v, 34%);
+  max-height: none;
   flex: 0 0 auto;
-  min-height: 92px;
+  min-height: 60px;
 }
 
 .log-wrap .bar-label {
@@ -543,14 +619,33 @@ body.resizing .pane {
   }
 
   .workspace {
+    /* Stack vertically: editor row / splitter / viewer row. The editor row
+       height is draggable via --split-narrow (set by JS). */
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(240px, 45vh) minmax(320px, 1fr);
+    grid-template-rows: minmax(160px, var(--split-narrow, 45vh)) 10px minmax(240px, 1fr);
   }
 
-  /* On narrow screens the panels stack vertically; the splitter is hidden and
-     there is no horizontal resize. */
+  /* On narrow screens the panels stack vertically; the left/right splitter
+     becomes a horizontal one so the editor height stays draggable. */
   .splitter {
-    display: none;
+    display: block;
+    cursor: row-resize;
+  }
+
+  .splitter::before {
+    top: 50%;
+    bottom: auto;
+    left: 12px;
+    right: 12px;
+    width: auto;
+    height: 3px;
+    transform: translateY(-50%);
+  }
+
+  .splitter:hover::before,
+  .splitter.dragging::before {
+    height: 4px;
+    width: auto;
   }
 
   .status {
