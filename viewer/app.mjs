@@ -11,7 +11,6 @@ import { loadSculta } from "../lib/edge.mjs";
 
 const WASM_URL = new URL("../wasm/sculta.wasm", import.meta.url);
 const STORAGE_KEY = "sculta.viewer.state";
-const LIVE_KEY = "sculta.viewer.live";
 const SPLIT_KEY = "sculta.viewer.split";
 const SPLIT_V_KEY = "sculta.viewer.split-v";
 const LANG_KEY = "sculta.viewer.lang";
@@ -125,8 +124,8 @@ const I18N = {
     "app.title": "Sculta Web UI",
     "brand.tag": "web ui",
     "lang.aria": "Language",
-    "toggle.live": "live",
-    "toggle.liveTitle": "Auto-render published models; exports follow the live bundle while it is shown",
+    "live.label": "live",
+    "live.statusTitle": "Live bridge status; published models appear automatically",
     "build": "Build <kbd>Ctrl+Enter</kbd>",
     "buildTitle": "Build the editor script (pauses live)",
     "export": "Export",
@@ -159,7 +158,6 @@ const I18N = {
     "status.loading": "loading…",
     "status.waitingLive": "live · waiting for a published model",
     "status.noModel": "no model · press Build",
-    "status.liveOffline": "live bridge offline — run: node viewer/live-server.mjs",
     "status.building": "building…",
     "status.loadingEngine": "loading engine…",
     "status.engineFailed": "engine failed to load",
@@ -187,8 +185,8 @@ const I18N = {
     "app.title": "Sculta 网页工作台",
     "brand.tag": "网页版",
     "lang.aria": "语言",
-    "toggle.live": "实时",
-    "toggle.liveTitle": "自动显示已发布的模型；显示实时模型时导出跟随该实时模型",
+    "live.label": "实时",
+    "live.statusTitle": "实时桥接状态；已发布的模型会自动显示",
     "build": "构建 <kbd>Ctrl+Enter</kbd>",
     "buildTitle": "运行编辑器脚本（会暂停实时）",
     "export": "导出",
@@ -221,7 +219,6 @@ const I18N = {
     "status.loading": "加载中…",
     "status.waitingLive": "实时 · 等待发布模型",
     "status.noModel": "暂无模型 · 按构建",
-    "status.liveOffline": "实时桥接离线 — 请运行：node viewer/live-server.mjs",
     "status.building": "构建中…",
     "status.loadingEngine": "加载引擎…",
     "status.engineFailed": "引擎加载失败",
@@ -540,27 +537,6 @@ function bindEvents() {
     }
   });
 
-  $("live")?.addEventListener("change", async () => {
-    const wanted = $("live").checked;
-    try {
-      localStorage.setItem(LIVE_KEY, wanted ? "1" : "0");
-    } catch {
-      /* private mode */
-    }
-    if (!wanted) {
-      stopLive();
-      return;
-    }
-    const ok = await probeLive();
-    if (!ok) {
-      $("live").checked = false;
-      setLiveDot("off");
-      setStatus("status.liveOffline", "err");
-      return;
-    }
-    setLiveEnabled(true);
-  });
-
   for (const btn of document.querySelectorAll("[data-fmt]")) {
     btn.addEventListener("click", () => download(btn.dataset.fmt));
   }
@@ -875,16 +851,6 @@ async function initLive() {
     setLiveEnabled(false);
     return { on: false, model: null };
   }
-  let pref = null;
-  try {
-    pref = localStorage.getItem(LIVE_KEY);
-  } catch {
-    pref = null;
-  }
-  if (pref === "0") {
-    setLiveEnabled(false);
-    return { on: false, model: null };
-  }
   if (!(await probeLive())) {
     setLiveEnabled(false);
     return { on: false, model: null };
@@ -923,8 +889,6 @@ async function probeLive() {
 }
 
 function setLiveEnabled(on) {
-  const box = $("live");
-  if (box) box.checked = on;
   if (on) {
     state.live.seq = null;
     state.live.ts = null;
@@ -984,8 +948,6 @@ function stopLive() {
   // instead of racing a manual build for the viewport.
   state.live.generation += 1;
   state.live.enabled = false;
-  const box = $("live");
-  if (box) box.checked = false;
   if (state.live.source) {
     try {
       state.live.source.close();

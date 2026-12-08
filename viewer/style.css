@@ -156,22 +156,14 @@ body {
   outline-offset: -1px;
 }
 
-.toggle {
+/* Read-only live-bridge indicator; the bridge connects automatically. */
+.live-status {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   color: var(--muted);
   font-size: 13px;
-  cursor: pointer;
   user-select: none;
-}
-
-.toggle input {
-  accent-color: var(--cyan);
-}
-
-.live-toggle {
-  gap: 8px;
 }
 
 .live-dot {

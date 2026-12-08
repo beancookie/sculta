@@ -29,15 +29,10 @@
       <button class="lang-btn" data-lang="en" type="button" aria-pressed="false">EN</button>
       <button class="lang-btn" data-lang="zh" type="button" aria-pressed="false">中文</button>
     </div>
-    <label
-      class="toggle live-toggle"
-      data-i18n-title="toggle.liveTitle"
-      title="Auto-render published models; exports follow the live bundle while it is shown"
-    >
-      <input type="checkbox" id="live" />
-      <span data-i18n="toggle.live">live</span>
+    <span class="live-status" id="liveStatus" data-i18n-title="live.statusTitle" title="Live bridge status">
+      <span data-i18n="live.label">live</span>
       <span class="live-dot" id="liveDot" data-state="off" aria-hidden="true"></span>
-    </label>
+    </span>
     <button id="build" class="btn primary" type="button" data-i18n-title="buildTitle" data-i18n-html="build" title="Build the editor script (pauses live)">Build <kbd>Ctrl+Enter</kbd></button>
   </div>
 </header>

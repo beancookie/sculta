@@ -47,8 +47,8 @@ python -m http.server 8080        # or: npx -y http-server -p 8080
 ```
 
 Open <http://localhost:8080/viewer/>. Nothing renders on load: the stage shows
-**No model loaded yet** until you press **Build** (or Ctrl+Enter), and the **live** toggle
-stays off because there is no SSE endpoint. `.wasm` must be served as
+**No model loaded yet** until you press **Build** (or Ctrl+Enter); without an SSE
+endpoint the live indicator stays off. `.wasm` must be served as
 `application/wasm` (or any binary type) — `lib/edge.mjs` falls back to
 `WebAssembly.instantiate(ArrayBuffer)` when streaming compilation is unavailable.
 `file://` does not work because WebAssembly fetch is blocked.
@@ -76,9 +76,10 @@ stays off because there is no SSE endpoint. `.wasm` must be served as
   line, chip, and view name without rebuilding the model. The choice is remembered;
   `?lang=zh` or `?lang=en` picks one for a single tab.
 - **Drag & drop** — drop a `.sculta` file onto the editor to load it.
-- **Live sync** — when served by `live-server.mjs`, a **live** toggle auto-renders
-  models published by `sculta-mcp`, `POST /live/render`, or any producer writing the
-  live bundle. The editor text is never overwritten, and loading is live-first: a
+- **Live sync** — when served by `live-server.mjs`, published models auto-render: the
+  page watches models published by `sculta-mcp`, `POST /live/render`, or any producer
+  writing the live bundle, and a green dot in the top bar shows the bridge is connected.
+  The editor text is never overwritten, and loading is live-first: a
   published bundle owns the viewport immediately (the 3D pane shows its PNG while
   three.js loads), while with no bundle the stage shows **No model loaded yet** until
   Build. A refresh never flashes an editor model.
@@ -100,7 +101,7 @@ the stage shows **No model loaded yet**; press **Build** to run the editor scrip
 While the live model is shown, the export bar downloads the files from the live bundle,
 so what you see is what you export. Pressing **Build** takes the page back to the editor
 script and pauses live; the **view** select only re-aims the 3D camera, so the published
-model stays on screen. Flip the **live** toggle back on to resume the published preview.
+model stays on screen. Reload the page to resume the published preview.
 
 ### MCP server
 
@@ -168,7 +169,7 @@ If the CDN is unreachable the viewer stays usable and shows a note in the 3D tab
 - The WASM engine is cached per page load; each build creates a fresh transactional
   session, so stale state from an earlier edit can never leak into the next one.
 - The live bundle (`viewer/live/current.*`) is generated and git-ignored. `?live=0`
-  disables live for a tab; the toggle preference lives in `localStorage` separately
-  from the script, so it is never overwritten by an initial build.
+  skips the bridge for one tab; there is no live toggle, so a reload reconnects
+  automatically.
 - If `EventSource` is unavailable the page falls back to 1 Hz polling of
   `current.json`. Both paths dedupe on the manifest's `seq`.
