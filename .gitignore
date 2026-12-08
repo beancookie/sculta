@@ -75,3 +75,8 @@ bench/results/complex_abc/meshes/
 # ---------------------------------------------------------------------------
 notes/
 caulker/
+
+# ---------------------------------------------------------------------------
+# Scratch example scripts (structured examples/<name>/ folders stay tracked)
+# ---------------------------------------------------------------------------
+examples/*.sculta
