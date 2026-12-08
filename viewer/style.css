@@ -235,9 +235,55 @@ textarea:focus-visible {
   flex: 1 1 auto;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(320px, 38%) minmax(0, 1fr);
-  gap: 12px;
+  /* Left column width is draggable via the splitter; --split is set/updated by JS
+     and persisted to localStorage. The splitter itself sits in the middle track. */
+  grid-template-columns: minmax(280px, var(--split, 38%)) 10px minmax(0, 1fr);
+  gap: 0;
   padding: 12px;
+}
+
+.splitter {
+  cursor: col-resize;
+  background: transparent;
+  position: relative;
+  flex: 0 0 auto;
+  transition: background 0.15s;
+}
+
+/* A slim, centered grab bar; generous hit area for easy dragging. */
+.splitter::before {
+  content: "";
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  left: 50%;
+  width: 3px;
+  transform: translateX(-50%);
+  border-radius: 2px;
+  background: var(--border);
+  transition: background 0.15s, width 0.15s;
+}
+
+.splitter:hover::before,
+.splitter.dragging::before {
+  background: var(--cyan);
+  width: 4px;
+}
+
+.splitter.dragging {
+  background: rgba(56, 189, 248, 0.08);
+}
+
+/* While dragging, disable text selection and give every frame a resize cursor. */
+body.resizing {
+  user-select: none;
+  cursor: col-resize;
+}
+
+body.resizing .stage,
+body.resizing textarea,
+body.resizing .pane {
+  pointer-events: none;
 }
 
 .panel {
@@ -499,6 +545,12 @@ textarea:focus-visible {
   .workspace {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(240px, 45vh) minmax(320px, 1fr);
+  }
+
+  /* On narrow screens the panels stack vertically; the splitter is hidden and
+     there is no horizontal resize. */
+  .splitter {
+    display: none;
   }
 
   .status {

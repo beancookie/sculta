@@ -12,6 +12,7 @@ import { loadSculta } from "../lib/edge.mjs";
 const WASM_URL = new URL("../wasm/sculta.wasm", import.meta.url);
 const STORAGE_KEY = "sculta.viewer.state";
 const LIVE_KEY = "sculta.viewer.live";
+const SPLIT_KEY = "sculta.viewer.split";
 const PREVIEW_SIZE = 900;
 
 const $ = (id) => document.getElementById(id);
@@ -119,6 +120,7 @@ start().catch((err) => {
 async function start() {
   bindEvents();
   restoreState();
+  initSplitter();
   setExportsEnabled(false);
   setStatus("loading…", "busy");
 
@@ -188,6 +190,54 @@ function restoreState() {
 }
 
 /* ---------------------------------------------------------------- wiring */
+
+function initSplitter() {
+  const splitter = $("splitter");
+  const workspace = document.querySelector(".workspace");
+  if (!splitter || !workspace) return;
+
+  // Restore a saved split, clamped so the panels always stay usable.
+  const clamp = (px) => Math.max(240, Math.min(px, window.innerWidth - 360));
+  let saved = null;
+  try {
+    saved = Number(localStorage.getItem(SPLIT_KEY));
+  } catch {
+    /* private mode */
+  }
+  if (Number.isFinite(saved) && saved > 0) {
+    workspace.style.setProperty("--split", `${clamp(saved)}px`);
+  }
+
+  splitter.addEventListener("pointerdown", (ev) => {
+    ev.preventDefault();
+    splitter.setPointerCapture?.(ev.pointerId);
+    document.body.classList.add("resizing");
+    splitter.classList.add("dragging");
+
+    const onMove = (e) => {
+      const rect = workspace.getBoundingClientRect();
+      const x = clamp(e.clientX - rect.left);
+      workspace.style.setProperty("--split", `${x}px`);
+    };
+    const onUp = () => {
+      document.body.classList.remove("resizing");
+      splitter.classList.remove("dragging");
+      splitter.removeEventListener("pointermove", onMove);
+      splitter.removeEventListener("pointerup", onUp);
+      splitter.removeEventListener("pointercancel", onUp);
+      try {
+        const px = Number.parseFloat(getComputedStyle(workspace).getPropertyValue("--split"));
+        if (Number.isFinite(px)) localStorage.setItem(SPLIT_KEY, String(Math.round(px)));
+      } catch {
+        /* private mode */
+      }
+    };
+
+    splitter.addEventListener("pointermove", onMove);
+    splitter.addEventListener("pointerup", onUp);
+    splitter.addEventListener("pointercancel", onUp);
+  });
+}
 
 function bindEvents() {
   $("build").addEventListener("click", () => buildEditor());
