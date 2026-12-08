@@ -65,12 +65,12 @@ stays off because there is no SSE endpoint. `.wasm` must be served as
 - **Blueprint** — the 1200×900 dimensioned SVG engineering drawing.
 - **Chips** — part count, triangle count, volume, watertightness, and any non-manifold
   or open boundary warnings pulled from the observation JSON.
-- **Export** — download `.glb`, `.step`, `.stl`, `.3mf`, `.obj`, `.png`, `.svg` for the
-  last part or (with **scene** checked) every named part. While a live bundle is shown,
-  the same buttons download that bundle instead of the editor script.
-- **Persistence** — the last script/view/scene choice is kept in `localStorage`, and
-  `?code=<url-encoded script>`, `?tab=png&view=quad`, `?scene=0` deep links share an
-  exact setup. (The six starter presets remain reachable via `?example=N`.) An explicit
+- **Export** — download `.glb`, `.step`, `.stl`, `.3mf`, `.obj`, `.png`, `.svg`; every
+  named part is included (scene export). While a live bundle is shown, the same buttons
+  download that bundle instead of the editor script.
+- **Persistence** — the last script/view choice is kept in `localStorage`, and
+  `?code=<url-encoded script>`, `?tab=png&view=quad` deep links share an exact setup.
+  (The six starter presets remain reachable via `?example=N`.) An explicit
   `?code=` / `?example=` link renders on load; a plain startup stays empty until Build.
 - **Language** — the top-bar **EN / 中文** switch localizes every label, tooltip, status
   line, chip, and view name without rebuilding the model. The choice is remembered;
@@ -98,10 +98,9 @@ frame or flash of an editor model. With no bundle — or on a static server / `?
 the stage shows **No model loaded yet**; press **Build** to run the editor script.
 
 While the live model is shown, the export bar downloads the files from the live bundle,
-so what you see is what you export. Pressing **Build** (or changing the **scene** toggle)
-takes the page back to the editor script and pauses live; the **view** select only
-re-aims the 3D camera, so the published model stays on screen. Flip the
-**live** toggle back on to resume the published preview.
+so what you see is what you export. Pressing **Build** takes the page back to the editor
+script and pauses live; the **view** select only re-aims the 3D camera, so the published
+model stays on screen. Flip the **live** toggle back on to resume the published preview.
 
 ### MCP server
 
@@ -164,8 +163,8 @@ If the CDN is unreachable the viewer stays usable and shows a note in the 3D tab
 ## Notes
 
 - Scripts set their own unit with `units("mm")` / `units("in")`; the default is metres.
-- With **scene** checked the exports include every named part (`scene.glb` with one node
-  per part); unchecked, only the last-modified part is exported.
+- Exports include every named part (`sculta.glb` with one node per part); a single-part
+  scene simply produces one node.
 - The WASM engine is cached per page load; each build creates a fresh transactional
   session, so stale state from an earlier edit can never leak into the next one.
 - The live bundle (`viewer/live/current.*`) is generated and git-ignored. `?live=0`

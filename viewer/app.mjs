@@ -125,8 +125,6 @@ const I18N = {
     "app.title": "Sculta Web UI",
     "brand.tag": "web ui",
     "lang.aria": "Language",
-    "toggle.scene": "scene",
-    "toggle.sceneTitle": "Export/render every named part instead of only the last one",
     "toggle.live": "live",
     "toggle.liveTitle": "Auto-render published models; exports follow the live bundle while it is shown",
     "build": "Build <kbd>Ctrl+Enter</kbd>",
@@ -189,8 +187,6 @@ const I18N = {
     "app.title": "Sculta 网页工作台",
     "brand.tag": "网页版",
     "lang.aria": "语言",
-    "toggle.scene": "场景",
-    "toggle.sceneTitle": "导出/渲染所有命名部件，而不是只处理最后一个",
     "toggle.live": "实时",
     "toggle.liveTitle": "自动显示已发布的模型；显示实时模型时导出跟随该实时模型",
     "build": "构建 <kbd>Ctrl+Enter</kbd>",
@@ -380,17 +376,15 @@ function restoreState() {
   const hasSaved = saved && typeof saved.code === "string" && saved.code.trim();
 
   $("code").value = hasSaved ? saved.code : EXAMPLES[0].code;
-  if (saved && typeof saved.scene === "boolean") $("scene").checked = saved.scene;
   if (saved && typeof saved.view === "string") {
     const view = $("view");
     if ([...view.options].some((o) => o.value === saved.view)) view.value = saved.view;
   }
 
-  // Deep link: ?example=5 loads that preset (and sets units/scene expectations).
+  // Deep link: ?example=5 loads that preset (and sets units expectations).
   if (Number.isInteger(paramExample) && EXAMPLES[paramExample]) {
     $("code").value = EXAMPLES[paramExample].code;
   }
-  if (params.get("scene") === "0") $("scene").checked = false;
 
   // ?code=<url-encoded script> shares an exact snippet; it wins over presets.
   const paramCode = params.get("code");
@@ -528,10 +522,6 @@ function bindEvents() {
     btn.addEventListener("click", () => setLanguage(btn.dataset.lang));
   }
   $("build").addEventListener("click", () => buildEditor());
-  $("scene").addEventListener("change", () => {
-    persist();
-    buildEditor();
-  });
   $("view").addEventListener("change", () => {
     persist();
     // A live bundle keeps its published PNG/SVG; the select only re-aims the 3D
@@ -624,7 +614,6 @@ function persist() {
       STORAGE_KEY,
       JSON.stringify({
         code: $("code").value,
-        scene: $("scene").checked,
         view: $("view").value,
       }),
     );
@@ -687,7 +676,6 @@ async function build() {
   setStatus("status.building", "busy");
 
   const code = $("code").value;
-  const useScene = $("scene").checked;
 
   dropSession();
   state.session = state.engine.createSession();
@@ -724,7 +712,7 @@ async function build() {
   state.hasModel = true;
 
   try {
-    await refresh3d(useScene);
+    await refresh3d();
   } catch (err) {
     show3dMessage(err);
   }
@@ -854,7 +842,7 @@ function refreshPng() {
   const bytes = state.session.exportViewPngBytes({
     size: PREVIEW_SIZE,
     view: $("view").value,
-    scene: $("scene").checked,
+    scene: true,
   });
   if (!bytes || bytes.length < 8) throw new Error("empty PNG preview");
   if (state.pngUrl) URL.revokeObjectURL(state.pngUrl);
@@ -1306,7 +1294,7 @@ function aimLiveCamera(name) {
     });
 }
 
-async function refresh3d(useScene) {
+async function refresh3d() {
   let t;
   try {
     t = await ensureThree();
@@ -1316,7 +1304,7 @@ async function refresh3d(useScene) {
     return;
   }
 
-  const bytes = useScene ? state.session.exportSceneBytes("glb") : state.session.exportBytes("glb");
+  const bytes = state.session.exportSceneBytes("glb");
   if (!bytes || bytes.length < 12) throw new Error("empty GLB export");
 
   const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
@@ -1462,7 +1450,6 @@ async function download(fmt) {
   }
 
   if (!state.session) return;
-  const useScene = $("scene").checked;
   let blob;
   let ext = fmt;
 
@@ -1476,12 +1463,10 @@ async function download(fmt) {
       }
       blob = new Blob([svg], { type: "image/svg+xml" });
     } else if (fmt === "png") {
-      const bytes = useScene
-        ? state.session.exportScenePngBytes(PREVIEW_SIZE, $("view").value)
-        : state.session.exportViewPngBytes({ size: PREVIEW_SIZE, view: $("view").value });
+      const bytes = state.session.exportScenePngBytes(PREVIEW_SIZE, $("view").value);
       blob = new Blob([bytes], { type: "image/png" });
     } else {
-      const bytes = useScene ? state.session.exportSceneBytes(fmt) : state.session.exportBytes(fmt);
+      const bytes = state.session.exportSceneBytes(fmt);
       blob = new Blob([bytes], { type: "application/octet-stream" });
     }
   } catch (err) {
@@ -1489,7 +1474,7 @@ async function download(fmt) {
     return;
   }
 
-  saveBlob(blob, `sculta${useScene ? "-scene" : ""}.${ext}`);
+  saveBlob(blob, `sculta.${ext}`);
 }
 
 /* ---------------------------------------------------------------- helpers */
