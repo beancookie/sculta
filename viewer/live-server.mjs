@@ -275,7 +275,9 @@ async function sendFile(req, res, abs, info) {
   res.writeHead(200, {
     "Content-Type": type,
     "Content-Length": data.length,
-    "Cache-Control": "no-cache",
+    // no-store (not just no-cache) so edits to the UI scripts/styles are picked
+    // up immediately on refresh, without relying on the client revalidating.
+    "Cache-Control": "no-store",
     "Last-Modified": info.mtime.toUTCString(),
   });
   if (req.method === "HEAD") res.end();
