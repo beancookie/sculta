@@ -42,6 +42,7 @@ flowchart LR
 | Build and verify your first 3D part from scratch | [Tutorial: Build your first watertight part](tutorials/first-part.md) |
 | Edit and orbit models visually, without installing anything | [Local Web UI (`viewer/`)](../viewer/README.md) |
 | Connect Claude Code, Cursor, Codex, ChatGPT VM, or a local LLM | [How to connect AI agents (MCP, CLI, GBNF, and Sandboxes)](how-to/connect-ai-agents.md) |
+| Use Sculta as a WorkBuddy custom connector with a live viewer | [WorkBuddy custom connector (Chinese)](how-to/workbuddy-custom-connector.md) |
 | Embed `sculta` in Node.js, Cloudflare Workers, Edge, or browsers | [How to embed sculta in JS, Edge, and Browsers](how-to/embed-wasm-js.md) |
 | Deploy to AWS, Cloudflare, Docker, `boat.dev`, or air-gapped VMs | [How to deploy Sculta (HTTP, Docker, Cloud, and Sandboxes)](how-to/deploy-http-server.md) |
 | Model in millimeters/inches or clean up existing meshes | [How to work with units and process existing meshes](how-to/units-and-mesh-processing.md) |

@@ -88,6 +88,7 @@ Sculta 通过 **MCP**、**CLI**、**Agent Skills** 或 **GBNF 约束解码**为�
 - **LLM Agent Skill：** [`SKILL.md`](SKILL.md)
 - **机器可读索引：** [`llms.txt`](llms.txt)
 - **完整智能体集成指南：** [`AGENTS.md`](AGENTS.md)
+- **WorkBuddy 自定义连接器：** [配置 `sculta-mcp` 并实时同步 viewer](docs/how-to/workbuddy-custom-connector.md)
 - **导出装配体：** [用 CLI 或 MCP 在同一个 GLB 中保留两个命名部件](AGENTS.md#export-two-named-parts-in-one-glb)。
 - **约束解码语法：** [`grammar/sculta_pipe.gbnf`](grammar/sculta_pipe.gbnf)（`sculta spec --gbnf`）
 
@@ -111,6 +112,10 @@ Sculta 通过 **MCP**、**CLI**、**Agent Skills** 或 **GBNF 约束解码**为�
   }
 }
 ```
+
+#### WorkBuddy 自定义连接器
+
+WorkBuddy 的自定义连接器就是写在 `~/.workbuddy/mcp.json`（Windows 为 `C:\Users\<用户名>\.workbuddy\mcp.json`）里的 MCP stdio 服务器。要启用实时预览同步，让 `node` 指向本地仓库的 `bin/sculta-mcp.mjs` 并加 `--live viewer/live`，同时设置 `SCULTA_LIVE_DIR`；之后在「自定义连接器 → 信任」中启用一次即可。完整配置、前端启动与验证步骤见 [docs/how-to/workbuddy-custom-connector.md](docs/how-to/workbuddy-custom-connector.md)。
 
 或在任何具备 shell 的智能体中直接调用：
 
@@ -212,6 +217,7 @@ print(sculta.eval_pipe(
 |---|---|
 | 一步步构建你的第一个水密 3D 零件 | [教程：构建第一个水密 3D 零件](docs/tutorials/first-part.md) |
 | 接入 Claude Code、Cursor、Codex、ChatGPT VM 或本地 LLM | [如何接入 AI 智能体（MCP、CLI、GBNF 与沙箱）](docs/how-to/connect-ai-agents.md) |
+| 将 Sculta 作为 WorkBuddy 自定义连接器并实时预览 | [WorkBuddy 自定义连接器](docs/how-to/workbuddy-custom-connector.md) |
 | 在 Node.js、Cloudflare Workers、Edge 或浏览器中嵌入 `sculta` | [如何在 JS、Edge 与浏览器中嵌入 sculta](docs/how-to/embed-wasm-js.md) |
 | 部署 `sculta-server`、Docker、AWS Lambda 或离线沙箱 | [如何部署 Sculta（HTTP、Docker、云与沙箱）](docs/how-to/deploy-http-server.md) |
 | 以 `mm`/`in` 建模，或修复与简化既有网格 | [如何处理单位与既有网格](docs/how-to/units-and-mesh-processing.md) |

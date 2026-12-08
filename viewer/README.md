@@ -126,6 +126,11 @@ root). Every successful `eval`/`export` then mirrors the scene and appends
 
 The same switch works on the CLI: `sculta-mcp --live viewer/live`.
 
+**WorkBuddy:** custom connectors are MCP stdio servers declared in `~/.workbuddy/mcp.json`.
+Run `node bin/sculta-mcp.mjs --live viewer/live` (with `SCULTA_LIVE_DIR` set) and trust the
+connector once from **Custom connectors → Trust**; published models then appear here
+automatically. See the [WorkBuddy custom connector guide](../docs/how-to/workbuddy-custom-connector.md).
+
 ### HTTP
 
 ```bash

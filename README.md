@@ -86,6 +86,7 @@ Sculta is designed for drop-in agent use via **MCP**, **CLI**, **Agent Skills**,
 - **LLM Agent Skill:** [`SKILL.md`](SKILL.md)
 - **Machine-readable index:** [`llms.txt`](llms.txt)
 - **Full agent integration guide:** [`AGENTS.md`](AGENTS.md)
+- **WorkBuddy custom connector:** [Configure `sculta-mcp` with live viewer sync](docs/how-to/workbuddy-custom-connector.md)
 - **Export an assembly:** [Keep two named parts in one GLB with the CLI or MCP](AGENTS.md#export-two-named-parts-in-one-glb).
 - **Constrained-decoding grammar:** [`grammar/sculta_pipe.gbnf`](grammar/sculta_pipe.gbnf) (`sculta spec --gbnf`)
 
@@ -109,6 +110,14 @@ Add Sculta's MCP server (4 tools: `eval`, `inspect`, `tx`, `export` — **900 `o
   }
 }
 ```
+
+#### WorkBuddy custom connector
+
+WorkBuddy custom connectors are MCP stdio servers declared in `~/.workbuddy/mcp.json`
+(`C:\Users\<user>\.workbuddy\mcp.json` on Windows). For live viewer sync, point `node` at
+a local checkout's `bin/sculta-mcp.mjs` with `--live viewer/live` and set
+`SCULTA_LIVE_DIR`; then enable the connector once via **Custom connectors → Trust**.
+Full config, viewer startup, and verification: [docs/how-to/workbuddy-custom-connector.md](docs/how-to/workbuddy-custom-connector.md).
 
 Or invoke directly from any shell-capable agent:
 ```bash
@@ -209,6 +218,7 @@ Start from the [**Documentation Hub (`docs/README.md`)**](docs/README.md) or jum
 |---|---|
 | Build your first watertight 3D part step by step | [Tutorial: Build your first watertight 3D part](docs/tutorials/first-part.md) |
 | Connect Claude Code, Cursor, Codex, ChatGPT VM, or local LLMs | [How to connect AI agents (MCP, CLI, GBNF & Sandboxes)](docs/how-to/connect-ai-agents.md) |
+| Use Sculta as a WorkBuddy custom connector with a live viewer | [WorkBuddy custom connector (Chinese)](docs/how-to/workbuddy-custom-connector.md) |
 | Embed `sculta` in Node.js, Cloudflare Workers, Edge, or browsers | [How to embed sculta in JS, Edge, and Browsers](docs/how-to/embed-wasm-js.md) |
 | Deploy `sculta-server`, Docker, AWS Lambda, or offline sandboxes | [How to deploy Sculta (HTTP, Docker, Cloud & Sandboxes)](docs/how-to/deploy-http-server.md) |
 | Author in `mm`/`in` or heal & decimate existing meshes | [How to work with units and process existing meshes](docs/how-to/units-and-mesh-processing.md) |

@@ -48,6 +48,10 @@ printf '%s\n%s\n' \
 
 Expected result: two JSON-RPC response lines where `id: 2` lists `eval`, `inspect`, `tx`, and `export`.
 
+### WorkBuddy custom connector
+
+WorkBuddy's custom connectors are MCP stdio servers configured in `~/.workbuddy/mcp.json` (`C:\Users\<user>\.workbuddy\mcp.json` on Windows). To use a local checkout with live preview sync, point `node` at `bin/sculta-mcp.mjs` with `--live viewer/live` and set `SCULTA_LIVE_DIR`, then enable the connector once from **Custom connectors → Trust**. See the [WorkBuddy custom connector guide (Chinese)](workbuddy-custom-connector.md) for the full config, viewer startup, and verification steps.
+
 ## Token-efficient agent sessions (batching, checkpoints, and progressive topic specs)
 
 1. **Batch complete parts or assemblies into 1–2 `eval` calls** with `{"code": "...", "strict": true}`. Scalar variables persist across MCP `eval` calls (and roll back with `tx`), `def name(p1, p2=default) = expr` and `[expr for i in range(n)]` avoid repetitive code, `_`-prefixed mesh variables (`_tmp = ...`) stay local without polluting `scene.parts`, and `del("name")` removes obsolete parts. If any statement fails or violates watertightness (`WT!=ok`, `NM>0`, `NaN`, or degenerate volume), Sculta automatically rolls back both geometry and scalars.
@@ -101,3 +105,4 @@ Pass `sculta_pipe.gbnf` to your local sampler (for example `--grammar-file scult
 
 - [Reference: MCP, JS/TS, and HTTP APIs](../reference/apis.md)
 - [Reference: Language, units, and formats](../reference/language-and-formats.md)
+- [WorkBuddy custom connector (Chinese)](workbuddy-custom-connector.md)
